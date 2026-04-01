@@ -1,0 +1,4 @@
+node_modules/
+alumni.db
+*.db-shm
+*.db-wal

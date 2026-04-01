@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Profile — Tiger Investments Alumni</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav id="main-nav"></nav>
+
+  <div class="page" style="max-width:800px">
+    <div class="page-header">
+      <div>
+        <h1>Edit Profile</h1>
+        <p>Keep your information current for fellow alumni</p>
+      </div>
+      <a id="view-link" href="#" class="btn btn-light">View Profile</a>
+    </div>
+
+    <div id="msg-area"></div>
+
+    <form id="profile-form">
+
+      <!-- Personal -->
+      <div class="edit-card">
+        <h3>Personal Information</h3>
+        <div class="form-row">
+          <div class="form-group"><label>First Name</label><input name="first_name" required></div>
+          <div class="form-group"><label>Last Name</label><input name="last_name" required></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Hometown</label><input name="hometown" placeholder="e.g. Greenwich, CT"></div>
+          <div class="form-group"><label>Current Location</label><input name="current_location" placeholder="e.g. New York, NY"></div>
+        </div>
+        <div class="form-group">
+          <label>About / Bio</label>
+          <textarea name="bio" placeholder="A short introduction about yourself…"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Profile Photo URL</label>
+          <input name="profile_photo" placeholder="https://…">
+          <div class="form-hint">Paste a direct link to your photo (e.g. from LinkedIn or a personal site).</div>
+        </div>
+      </div>
+
+      <!-- Princeton -->
+      <div class="edit-card">
+        <h3>Princeton University</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Class Year</label>
+            <select name="class_year"><option value="">Select…</option></select>
+          </div>
+          <div class="form-group">
+            <label>Degree</label>
+            <input name="degree" placeholder="e.g. A.B. Economics, BSE ORFE">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Minors / Certificates</label>
+          <input name="minors" placeholder="e.g. Finance, Statistics">
+        </div>
+        <div class="form-group">
+          <label>Activities & Clubs</label>
+          <input name="activities" placeholder="e.g. Investment Club, Tiger Inn, Lacrosse">
+          <div class="form-hint">Separate each activity with a comma.</div>
+        </div>
+      </div>
+
+      <!-- Graduate Education -->
+      <div class="edit-card">
+        <h3>Graduate Education</h3>
+        <div class="form-group">
+          <textarea name="grad_degrees" placeholder="e.g. MBA, Harvard Business School, 2026&#10;JD, Yale Law School, 2025"></textarea>
+          <div class="form-hint">List each degree on a separate line.</div>
+        </div>
+      </div>
+
+      <!-- Current Position -->
+      <div class="edit-card">
+        <h3>Current Position</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Company / Firm</label>
+            <input name="current_company" placeholder="e.g. Goldman Sachs">
+          </div>
+          <div class="form-group">
+            <label>Title / Role</label>
+            <input name="current_title" placeholder="e.g. Investment Banking Analyst">
+          </div>
+        </div>
+      </div>
+
+      <!-- Past Experience -->
+      <div class="edit-card">
+        <h3>Past Experience</h3>
+        <div id="past-jobs"></div>
+        <button type="button" class="btn btn-light btn-sm" onclick="addJob()">+ Add Role</button>
+      </div>
+
+      <!-- Contact -->
+      <div class="edit-card">
+        <h3>Contact Information</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Contact Email</label>
+            <input name="contact_email" type="email" placeholder="you@example.com">
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input name="phone" placeholder="+1 (555) 000-0000">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>LinkedIn URL</label>
+          <input name="linkedin_url" placeholder="https://linkedin.com/in/yourprofile">
+        </div>
+      </div>
+
+      <div style="display:flex;gap:1rem;justify-content:flex-end;margin-top:0.5rem;padding-bottom:2rem">
+        <a id="cancel-link" href="#" class="btn btn-light">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error('unauthed');
+    buildNav();
+
+    const me = getUser();
+    document.getElementById('view-link').href   = `/profile.html?id=${me.id}`;
+    document.getElementById('cancel-link').href = `/profile.html?id=${me.id}`;
+
+    const yearSel = document.querySelector('select[name=class_year]');
+    const now = new Date().getFullYear();
+    for (let y = now + 4; y >= now - 30; y--) {
+      const o = document.createElement('option'); o.value = y; o.textContent = y; yearSel.appendChild(o);
+    }
+
+    let pastJobs = [];
+
+    function renderJobs() {
+      const container = document.getElementById('past-jobs');
+      if (!pastJobs.length) { container.innerHTML = ''; return; }
+      container.innerHTML = pastJobs.map((j, i) => `
+        <div class="past-job-entry">
+          <button type="button" class="remove-job" onclick="removeJob(${i})">✕</button>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Company / Firm</label>
+              <input value="${j.company || ''}" oninput="pastJobs[${i}].company=this.value" placeholder="e.g. Bridgewater Associates">
+            </div>
+            <div class="form-group">
+              <label>Title / Role</label>
+              <input value="${j.title || ''}" oninput="pastJobs[${i}].title=this.value" placeholder="e.g. Research Intern">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Years</label>
+            <input value="${j.years || ''}" oninput="pastJobs[${i}].years=this.value" placeholder="e.g. 2022–2024">
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addJob() { pastJobs.push({ company: '', title: '', years: '' }); renderJobs(); }
+    function removeJob(i) { pastJobs.splice(i, 1); renderJobs(); }
+
+    async function load() {
+      try {
+        const p = await apiFetch('/api/me');
+        const form = document.getElementById('profile-form');
+        ['first_name','last_name','hometown','current_location','bio','profile_photo',
+         'degree','minors','activities','grad_degrees','current_company','current_title',
+         'contact_email','phone','linkedin_url'].forEach(f => {
+          const el = form.elements[f];
+          if (el && p[f]) el.value = p[f];
+        });
+        if (p.class_year) yearSel.value = p.class_year;
+        pastJobs = Array.isArray(p.past_employment) ? [...p.past_employment] : [];
+        renderJobs();
+      } catch (err) {
+        showMsg('error', 'Failed to load profile: ' + err.message);
+      }
+    }
+
+    function showMsg(type, text) {
+      document.getElementById('msg-area').innerHTML =
+        `<div class="${type === 'error' ? 'error-msg' : 'success-msg'}">${text}</div>`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Saving…';
+      document.getElementById('msg-area').innerHTML = '';
+
+      const form = e.target;
+      const body = {
+        first_name:       form.elements.first_name.value.trim(),
+        last_name:        form.elements.last_name.value.trim(),
+        hometown:         form.elements.hometown.value.trim(),
+        current_location: form.elements.current_location.value.trim(),
+        bio:              form.elements.bio.value.trim(),
+        profile_photo:    form.elements.profile_photo.value.trim(),
+        class_year:       form.elements.class_year.value || null,
+        degree:           form.elements.degree.value.trim(),
+        minors:           form.elements.minors.value.trim(),
+        activities:       form.elements.activities.value.trim(),
+        grad_degrees:     form.elements.grad_degrees.value.trim(),
+        current_company:  form.elements.current_company.value.trim(),
+        current_title:    form.elements.current_title.value.trim(),
+        past_employment:  pastJobs,
+        contact_email:    form.elements.contact_email.value.trim(),
+        phone:            form.elements.phone.value.trim(),
+        linkedin_url:     form.elements.linkedin_url.value.trim(),
+      };
+
+      const stored = getUser();
+      if (stored) {
+        stored.first_name = body.first_name;
+        stored.last_name  = body.last_name;
+        localStorage.setItem('user', JSON.stringify(stored));
+      }
+
+      try {
+        await apiFetch('/api/alumni/' + me.id, { method: 'PUT', body });
+        showMsg('success', 'Profile saved successfully.');
+        buildNav();
+      } catch (err) {
+        showMsg('error', err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Save Changes';
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

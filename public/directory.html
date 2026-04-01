@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alumni Directory — Tiger Investments</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav id="main-nav"></nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <h1>Alumni Directory</h1>
+        <p id="count-label">Loading…</p>
+      </div>
+    </div>
+
+    <div class="search-bar">
+      <input type="text" id="search" placeholder="Search by name, company, or degree…">
+      <select id="filter-year">
+        <option value="">All Class Years</option>
+      </select>
+      <button class="btn btn-primary" onclick="loadAlumni()">Search</button>
+      <button class="btn btn-light" onclick="clearFilters()">Clear</button>
+    </div>
+
+    <div id="alumni-grid" class="alumni-grid"></div>
+    <div id="empty" class="empty-state hidden">
+      <h3>No alumni found</h3>
+      <p class="text-muted mt-1">Try adjusting your search filters.</p>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error('unauthed');
+    buildNav();
+
+    const now = new Date().getFullYear();
+    const yearSel = document.getElementById('filter-year');
+    for (let y = now + 4; y >= now - 30; y--) {
+      const o = document.createElement('option'); o.value = y; o.textContent = y; yearSel.appendChild(o);
+    }
+
+    document.getElementById('search').addEventListener('keydown', e => {
+      if (e.key === 'Enter') loadAlumni();
+    });
+
+    function clearFilters() {
+      document.getElementById('search').value = '';
+      document.getElementById('filter-year').value = '';
+      loadAlumni();
+    }
+
+    async function loadAlumni() {
+      const search = document.getElementById('search').value.trim();
+      const year   = document.getElementById('filter-year').value;
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (year)   params.set('class_year', year);
+
+      const grid  = document.getElementById('alumni-grid');
+      const empty = document.getElementById('empty');
+      grid.innerHTML = '<p class="text-muted" style="padding:0.5rem">Loading…</p>';
+      empty.classList.add('hidden');
+
+      try {
+        const alumni = await apiFetch('/api/alumni?' + params);
+        document.getElementById('count-label').textContent =
+          `${alumni.length} member${alumni.length !== 1 ? 's' : ''}`;
+
+        if (!alumni.length) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+
+        grid.innerHTML = alumni.map(a => `
+          <a class="alumni-card" href="/profile.html?id=${a.id}">
+            <div class="avatar">
+              ${a.profile_photo
+                ? `<img src="${a.profile_photo}" alt="${a.first_name} ${a.last_name}">`
+                : initials(a.first_name, a.last_name)}
+            </div>
+            <h3>${a.first_name} ${a.last_name}</h3>
+            ${a.class_year ? `<div class="class-badge">Class of ${a.class_year}</div>` : ''}
+            <div class="meta">
+              ${a.current_title && a.current_company
+                ? `<div><strong>${a.current_title}</strong> · ${a.current_company}</div>`
+                : a.current_company ? `<div>${a.current_company}</div>` : ''}
+              ${a.degree ? `<div>${a.degree}</div>` : ''}
+              ${a.current_location ? `<div style="color:var(--gray-400)">📍 ${a.current_location}</div>` : ''}
+            </div>
+          </a>
+        `).join('');
+      } catch (err) {
+        grid.innerHTML = `<div class="error-msg">${err.message}</div>`;
+      }
+    }
+
+    loadAlumni();
+  </script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Events — Tiger Investments Alumni</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav id="main-nav"></nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <h1>Events</h1>
+        <p>Alumni gatherings &amp; upcoming events</p>
+      </div>
+      <button id="add-event-btn" class="btn btn-primary hidden">Post Event</button>
+    </div>
+
+    <div id="events-list" class="events-list">
+      <p class="text-muted">Loading events…</p>
+    </div>
+    <div id="empty" class="empty-state hidden">
+      <h3>No upcoming events</h3>
+      <p class="text-muted mt-1">Events will be posted here by club administrators.</p>
+    </div>
+  </div>
+
+  <!-- Post Event Modal -->
+  <div id="event-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Post New Event</h2>
+      <div id="modal-error" class="error-msg hidden"></div>
+      <form id="event-form">
+        <div class="form-group">
+          <label>Event Title *</label>
+          <input name="title" required placeholder="e.g. NYC Alumni Happy Hour">
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" placeholder="Details, dress code, what to expect…"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" name="event_date" required>
+          </div>
+          <div class="form-group">
+            <label>Time</label>
+            <input type="time" name="event_time">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Location</label>
+          <input name="location" placeholder="e.g. The Princeton Club, 15 W 43rd St, NYC">
+        </div>
+        <div class="form-group">
+          <label>Maps / Registration Link</label>
+          <input name="location_url" placeholder="https://…">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Post Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error('unauthed');
+    buildNav();
+
+    const me = getUser();
+
+    if (me && me.is_admin) {
+      const btn = document.getElementById('add-event-btn');
+      btn.classList.remove('hidden');
+      btn.addEventListener('click', () => document.getElementById('event-modal').classList.remove('hidden'));
+    }
+
+    function closeModal() {
+      document.getElementById('event-modal').classList.add('hidden');
+      document.getElementById('event-form').reset();
+      document.getElementById('modal-error').classList.add('hidden');
+    }
+
+    document.getElementById('event-modal').addEventListener('click', e => {
+      if (e.target === document.getElementById('event-modal')) closeModal();
+    });
+
+    document.getElementById('event-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('modal-error');
+      errEl.classList.add('hidden');
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Posting…';
+      const form = e.target;
+
+      try {
+        await apiFetch('/api/events', {
+          method: 'POST',
+          body: {
+            title:        form.elements.title.value.trim(),
+            description:  form.elements.description.value.trim(),
+            event_date:   form.elements.event_date.value,
+            event_time:   form.elements.event_time.value,
+            location:     form.elements.location.value.trim(),
+            location_url: form.elements.location_url.value.trim(),
+          }
+        });
+        closeModal();
+        loadEvents();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+        btn.disabled = false; btn.textContent = 'Post Event';
+      }
+    });
+
+    async function rsvp(eventId, status, btn) {
+      btn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/events/${eventId}/rsvp`, { method: 'POST', body: { status } });
+        document.getElementById(`rsvp-count-${eventId}`).innerHTML = `<strong>${res.rsvp_count}</strong> going`;
+        const goingBtn    = document.getElementById(`btn-going-${eventId}`);
+        const notGoingBtn = document.getElementById(`btn-not-going-${eventId}`);
+        if (status === 'going') {
+          goingBtn.classList.add('active');
+          notGoingBtn.classList.remove('active');
+        } else {
+          notGoingBtn.classList.add('active');
+          goingBtn.classList.remove('active');
+        }
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; }
+    }
+
+    async function deleteEvent(eventId) {
+      if (!confirm('Delete this event?')) return;
+      try {
+        await apiFetch(`/api/events/${eventId}`, { method: 'DELETE' });
+        loadEvents();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function loadEvents() {
+      const list  = document.getElementById('events-list');
+      const empty = document.getElementById('empty');
+      list.innerHTML = '<p class="text-muted">Loading…</p>';
+      empty.classList.add('hidden');
+
+      try {
+        const events = await apiFetch('/api/events');
+
+        if (!events.length) {
+          list.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+
+        const now = new Date();
+        now.setHours(0,0,0,0);
+
+        list.innerHTML = events.map(ev => {
+          const { month, day, year } = parseDate(ev.event_date);
+          const isPast = new Date(ev.event_date + 'T00:00:00') < now;
+          const timeStr = ev.event_time
+            ? new Date('1970-01-01T' + ev.event_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+            : '';
+
+          return `
+            <div class="event-card" style="${isPast ? 'opacity:0.55' : ''}">
+              <div class="event-date-box">
+                <div class="month">${month}</div>
+                <div class="day">${day}</div>
+                <div class="year">${year}</div>
+              </div>
+
+              <div class="event-info">
+                <h3>${ev.title}${isPast ? ' <span style="font-family:Inter,sans-serif;font-size:0.72rem;font-weight:400;color:var(--gray-400)">(past)</span>' : ''}</h3>
+                <div class="event-meta">
+                  ${timeStr ? `<span>🕐 ${timeStr}</span>` : ''}
+                  ${ev.location
+                    ? ev.location_url
+                      ? `<span>📍 <a href="${ev.location_url}" target="_blank" rel="noopener">${ev.location}</a></span>`
+                      : `<span>📍 ${ev.location}</span>`
+                    : ''}
+                  ${ev.created_by_name ? `<span>Posted by ${ev.created_by_name}</span>` : ''}
+                </div>
+                ${ev.description ? `<div class="event-desc">${ev.description}</div>` : ''}
+              </div>
+
+              <div class="event-actions">
+                ${!isPast ? `
+                  <button id="btn-going-${ev.id}"
+                    class="btn btn-sm btn-going ${ev.my_rsvp === 'going' ? 'active' : ''}"
+                    onclick="rsvp(${ev.id}, 'going', this)">
+                    ✓ Going
+                  </button>
+                  <button id="btn-not-going-${ev.id}"
+                    class="btn btn-sm btn-not-going ${ev.my_rsvp === 'not_going' ? 'active' : ''}"
+                    onclick="rsvp(${ev.id}, 'not_going', this)">
+                    ✕ Can't go
+                  </button>
+                ` : ''}
+                <div class="rsvp-count" id="rsvp-count-${ev.id}">
+                  <strong>${ev.rsvp_count || 0}</strong> going
+                </div>
+                ${me && me.is_admin ? `
+                  <button class="btn btn-sm btn-danger" onclick="deleteEvent(${ev.id})">Delete</button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        list.innerHTML = `<div class="error-msg">${err.message}</div>`;
+      }
+    }
+
+    loadEvents();
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up — Tiger Investments Alumni Network</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="auth-page">
+
+  <div class="auth-header">
+    <img src="https://tigerinvestments.org/wp-content/uploads/2025/03/tilogopng.png" alt="Tiger Investments">
+    <h1>Tiger Investments</h1>
+    <p>Alumni Network</p>
+  </div>
+
+  <div class="auth-card" style="max-width:520px">
+    <h2>Create Account</h2>
+    <div id="error" class="error-msg hidden"></div>
+    <div id="success" class="success-msg hidden"></div>
+
+    <form id="signup-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="first_name">First Name</label>
+          <input type="text" id="first_name" placeholder="Jane" required>
+        </div>
+        <div class="form-group">
+          <label for="last_name">Last Name</label>
+          <input type="text" id="last_name" placeholder="Smith" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="jsmith@princeton.edu" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label for="class_year">Class Year</label>
+        <select id="class_year">
+          <option value="">Select year…</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
+      </div>
+      <div class="form-group">
+        <label for="password2">Confirm Password</label>
+        <input type="password" id="password2" placeholder="Repeat password" required autocomplete="new-password">
+      </div>
+      <div class="mt-2">
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Create Account</button>
+      </div>
+    </form>
+
+    <p class="auth-link">
+      Already have an account? <a href="/index.html">Sign in</a>
+    </p>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    redirectIfAuthed();
+
+    const sel = document.getElementById('class_year');
+    const now = new Date().getFullYear();
+    for (let y = now + 4; y >= now - 30; y--) {
+      const opt = document.createElement('option');
+      opt.value = y; opt.textContent = y;
+      sel.appendChild(opt);
+    }
+
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('error');
+      const sucEl = document.getElementById('success');
+      errEl.classList.add('hidden');
+      sucEl.classList.add('hidden');
+
+      const pw  = document.getElementById('password').value;
+      const pw2 = document.getElementById('password2').value;
+      if (pw !== pw2) {
+        errEl.textContent = 'Passwords do not match.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Creating account…';
+
+      try {
+        const data = await apiFetch('/api/auth/signup', {
+          method: 'POST',
+          body: {
+            first_name: document.getElementById('first_name').value.trim(),
+            last_name:  document.getElementById('last_name').value.trim(),
+            email:      document.getElementById('email').value.trim(),
+            class_year: document.getElementById('class_year').value || null,
+            password:   pw,
+          }
+        });
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        sucEl.textContent = 'Account created! Taking you to your profile…';
+        sucEl.classList.remove('hidden');
+        setTimeout(() => window.location.href = '/edit-profile.html', 1200);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    });
+  </script>
+</body>
+</html>
